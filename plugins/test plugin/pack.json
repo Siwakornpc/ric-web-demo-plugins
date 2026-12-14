@@ -5,5 +5,9 @@
     "plugin_format": 1,
     "icon": "icon.png",
     "main": "runner.js",
-    "description": "Test plugin on pull request"
+    "description": "Test plugin on pull request",
+    "publisher": {
+        "id": "220455828",
+        "username": "Siwakornpc"
+    }
 }
