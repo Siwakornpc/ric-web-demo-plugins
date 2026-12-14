@@ -1,0 +1,9 @@
+{
+    "id": "siwakorn.test_pack",
+    "name": "Test Pack",
+    "version": "1.0.0",
+    "plugin_format": 1,
+    "icon": "icon.png",
+    "main": "runner.js",
+    "description": "Test plugin on pull request"
+}
