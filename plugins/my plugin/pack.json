@@ -1,7 +1,6 @@
 {
     "id": "siwakorn.test-pack",
     "name": "Test pluguine",
-    "creator": "Siwakorn",
     "version": "0.1.0",
     "plugin_format": 1,
     "icon": "siwakico-4.png",
