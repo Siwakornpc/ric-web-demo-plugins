@@ -1,0 +1,109 @@
+
+name: Validate Plugin Ownership
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "plugins/**"
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  validate:
+    name: Check plugin ownership
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check plugin ownership
+        env:
+          PR_AUTHOR_ID: ${{ github.event.pull_request.user.id }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const { execFileSync } = require("node:child_process");
+
+          const base = process.env.BASE_SHA;
+          const head = process.env.HEAD_SHA;
+          const authorId = process.env.PR_AUTHOR_ID;
+
+          const changedFiles = execFileSync(
+              "git",
+              ["diff", "--name-only", "-z", base, head, "--", "plugins/"],
+              { encoding: "utf8" }
+          ).split("\0").filter(Boolean);
+
+          const folders = [...new Set(
+              changedFiles
+                  .filter(file => file.startsWith("plugins/"))
+                  .map(file => file.split("/").slice(0, 2).join("/"))
+          )];
+
+          let failed = false;
+
+          for (const folder of folders) {
+              const manifest = `${folder}/pack.json`;
+
+              // Check whether this plugin already exists on the base branch.
+              try {
+                  execFileSync("git", [
+                      "cat-file", "-e", `${base}:${manifest}`
+                  ], { stdio: "ignore" });
+              } catch {
+                  console.log(`NEW PLUGIN: ${folder}`);
+                  continue;
+              }
+
+              // Read the original publisher, not the submitted publisher.
+              let pack;
+
+              try {
+                  const content = execFileSync(
+                      "git",
+                      ["show", `${base}:${manifest}`],
+                      { encoding: "utf8" }
+                  );
+
+                  pack = JSON.parse(content);
+              } catch {
+                  console.error(`INVALID EXISTING MANIFEST: ${manifest}`);
+                  failed = true;
+                  continue;
+              }
+
+              const publisherId = pack.publisher?.id;
+
+              if (typeof publisherId !== "string" || !/^\d+$/.test(publisherId)) {
+                  console.error(`MISSING OR INVALID PUBLISHER: ${folder}`);
+                  console.error("Manual review is required.");
+                  failed = true;
+                  continue;
+              }
+
+              if (publisherId !== authorId) {
+                  console.error(`UNAUTHORIZED UPDATE: ${folder}`);
+                  console.error(`Expected publisher ID: ${publisherId}`);
+                  console.error(`PR author ID: ${authorId}`);
+                  failed = true;
+                  continue;
+              }
+
+              console.log(`AUTHORIZED UPDATE: ${folder}`);
+          }
+
+          if (failed) {
+              console.error("\nPlugin ownership validation failed.");
+              process.exit(1);
+          }
+
+          console.log("\nPlugin ownership validation passed.");
+          NODE
