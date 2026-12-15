@@ -1,15 +1,14 @@
 console.log("The plugin load successfully!");
 
 for (const path of Object.keys(plugin.files).sort()) {
-    const file = plugin.files[path];
-
-    if (!file.dir && path === "pack.json") {
+    if (/\.json$/i.test(path)) {
         try {
-            const rawText = await file.async("string");
-            const data = JSON.parse(rawText);
+            const raw = plugin.files[path];
+            const data = JSON.parse(raw);
+            
             console.log(path, data);
-        } catch (err) {
-            console.error(`Failed to parse ${path}:`, err);
+        } catch (error) {
+            console.error(`Failed to parse JSON file "${path}":`, error);
         }
     }
 }
