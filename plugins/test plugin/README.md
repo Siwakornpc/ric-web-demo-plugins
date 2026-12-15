@@ -1,0 +1,1 @@
+This plugin is a test example of a plugin.
